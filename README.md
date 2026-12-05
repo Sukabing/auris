@@ -33,6 +33,8 @@
 ## 文档 Docs
 
 - 完整策划案：[docs/策划案.md](docs/策划案.md)
+- 视唱练耳内容分类：[docs/视唱练耳内容分类.md](docs/视唱练耳内容分类.md)
+- 下一步 TODO：[TODO.md](TODO.md)
 
 ## 贡献 Contributing
 

@@ -1,0 +1,280 @@
+:root {
+  --bg: #0b0f1a;
+  --panel: #121a2b;
+  --panel-2: #1a2438;
+  --text: #e6ecff;
+  --muted: #8b98b8;
+  --accent: #35e0c8;
+  --accent-2: #7c6cff;
+  --ok: #35e0c8;
+  --mid: #ffd166;
+  --bad: #ff6b8a;
+  --border: #26324d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  background: radial-gradient(1200px 800px at 70% -10%, #16203a 0%, var(--bg) 55%);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.screen {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px;
+}
+
+.screen.center {
+  justify-content: center;
+}
+
+.topbar {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.brand {
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.5px;
+}
+
+.counter {
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  width: 100%;
+  max-width: 560px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.panel.intro {
+  text-align: center;
+}
+
+.intro h1 {
+  margin: 0 0 12px;
+  font-size: 26px;
+  letter-spacing: 1px;
+}
+
+.muted {
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.muted.small {
+  font-size: 13px;
+}
+
+.play-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.tag {
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.field {
+  margin-bottom: 18px;
+}
+
+.field-label {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opt {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.opt:hover {
+  border-color: var(--accent-2);
+}
+
+.opt.selected {
+  background: rgba(53, 224, 200, 0.14);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 18px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.btn:hover {
+  border-color: var(--accent-2);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #04121a;
+  border: none;
+  font-weight: 700;
+}
+
+.btn.wide {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.result {
+  text-align: center;
+  margin-top: 8px;
+}
+
+.score-big {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  margin: 8px 0 18px;
+}
+
+.score-big .unit {
+  font-size: 18px;
+  margin-left: 4px;
+  color: var(--muted);
+}
+
+.score-big .ok {
+  color: var(--ok);
+}
+.score-big .mid {
+  color: var(--mid);
+}
+.score-big .bad {
+  color: var(--bad);
+}
+
+.breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.dim {
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.dim.good {
+  border-color: rgba(53, 224, 200, 0.4);
+}
+
+.dim.wrong {
+  border-color: rgba(255, 107, 138, 0.4);
+}
+
+.dim-note {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.answer-name {
+  font-size: 16px;
+  margin: 0 0 18px;
+}
+
+.answer-name::first-letter {
+  color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.stat-row {
+  display: flex;
+  gap: 14px;
+  margin: 14px 0;
+}
+
+.stat {
+  flex: 1;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 12px;
+}
+
+.stat-num {
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}

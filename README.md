@@ -30,6 +30,37 @@
 | 存储 | localStorage（MVP）→ Supabase |
 | 部署 | Vercel / Netlify / Cloudflare Pages（免费静态托管） |
 
+## 运行 Run
+
+需要 Node.js 18+。首次先装依赖，再启动开发服务器：
+
+```bash
+npm install
+npm run dev
+```
+
+浏览器打开终端提示的地址（默认 http://localhost:5173/ ）。
+
+| 命令 | 作用 |
+|---|---|
+| `npm run dev` | 本地开发（热更新） |
+| `npm run build` | 生产构建，产物在 `dist/` |
+| `npm run preview` | 预览生产构建 |
+
+## 目录结构 Project Layout
+
+```
+src/
+  engine/        纯逻辑，与 React 无关，可单测、可复用
+    intervals.js   音程定义 + 随机出题
+    scoring.js     维度分解评分 + 单轮汇总
+    audio.js       Tone.js 音频播放
+    storage.js     localStorage 存档
+  components/    只负责显示与交互
+    StartScreen.jsx / QuestionView.jsx / SummaryView.jsx
+  App.jsx        串起「开始 → 10 题 → 总结」会话流程
+```
+
 ## 文档 Docs
 
 - 完整策划案：[docs/策划案.md](docs/策划案.md)

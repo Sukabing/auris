@@ -1,8 +1,12 @@
 // ============================================================================
-// SummaryView.jsx · 本轮总结页
-// ----------------------------------------------------------------------------
-// 纯展示组件：把 App 交来的这一轮 session 交给 engine 的 summarize 算出统计，
-// 再渲染成数字卡片。不修改任何数据。
+// 【界面模块·总结页】SummaryView.jsx
+// ============================================================================
+// 模块角色：界面（View）—— 一轮结束的总结页
+// 职责：把这一轮的 session 交给【核对模块】汇总，再渲染成数字卡片。
+// 链路位置：一轮最后一题结束 → 总结页。
+// 依赖模块：scoring.js（summarize 汇总统计）。
+// 被谁调用：App.jsx。
+// 说明：纯展示组件，不修改任何数据。
 // ============================================================================
 import { summarize } from '../engine/scoring.js'
 
@@ -13,7 +17,7 @@ import { summarize } from '../engine/scoring.js'
  * @param {() => void} props.onHome    返回首页
  */
 export default function SummaryView({ session, onRestart, onHome }) {
-  // summarize 只用首答成绩；没有任何作答时返回 null。
+  // ← 调用【核对模块】的汇总；只用首答成绩，没有任何作答时返回 null。
   const stats = summarize(session.questions)
 
   return (

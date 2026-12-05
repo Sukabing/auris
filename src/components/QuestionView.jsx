@@ -1,23 +1,33 @@
 // ============================================================================
-// QuestionView.jsx · 单题答题页
-// ----------------------------------------------------------------------------
-// 只负责"这一道题"的显示与交互，业务数据（成绩）通过 onSubmit 交回 App 保存。
+// 【作答界面模块】QuestionView.jsx —— 作答 + 错因反馈
+// ============================================================================
+// 模块角色：界面 / 作答交互（Answer UI）
+// 职责：显示题目、收集玩家的「度数 + 性质」选择、触发播放与核对、
+//       展示分数 / 错因 / 正确答案。
+// 链路位置：出题 → 播放 → 作答(本模块) → 核对 → 错因(本模块展示) → 下一题
+// 依赖模块：
+//   · audio.js   播放    （handlePlay 调用 playQuestion）
+//   · scoring.js 核对    （submit 时调用 scoreInterval 算本地面板分数）
+//   · intervals.js 显示名（left 用 DEGREE_LABEL / QUALITY_LABEL / intervalName）
+// 被谁调用：App.jsx（把当前题卡和 onSubmit/onNext 传进来）。
+// 主要导出：默认导出 QuestionView 组件。
 //
-// 内部有一个小状态机 mode，决定现在显示哪块界面：
-//   'answer'      首答中：显示度数/性质选项 + 提交
-//   'result'      首答已提交：显示分数、错因、正确答案
-//   'retry'       重答中：再次显示选项（成绩不计入平均分）
+// 注意分工：本组件只保存"展示用"的结果；真正的成绩持久化由 App.submitAnswer 完成
+// （它会把作答再核对一次并写进存档）。所以核对模块被"界面"和"流程"各调一次，
+// 但用的是同一份标准答案，结果一致。
+//
+// 内部状态机 mode（决定当前显示哪块界面）：
+//   'answer'       首答中：显示度数/性质选项 + 提交
+//   'result'       首答已提交：显示分数、错因、正确答案
+//   'retry'        重答中：再次显示选项（成绩不计入平均分）
 //   'retry-result' 重答已提交：显示重答结果
-//
-// firstResult / retryResult 保存本地的作答结果用于展示；
-// 真正的持久化在 App.submitAnswer 里完成。
 // ============================================================================
 import { useState } from 'react'
 import { DEGREE_LABEL, QUALITY_LABEL, intervalName } from '../engine/intervals.js'
 import { scoreInterval } from '../engine/scoring.js'
 import { playQuestion } from '../engine/audio.js'
 
-// 可选的度数。与 engine 的出题范围一致（1~8 度）。
+// 可选的度数。与【出题模块】的出题范围一致（1~8 度）。
 const DEGREES = [1, 2, 3, 4, 5, 6, 7, 8]
 // 可选的性质（本切片只出自然音程，所以只有 纯/大/小）。
 const QUALITIES = [
@@ -60,22 +70,22 @@ export default function QuestionView({ card, index, total, onSubmit, onNext }) {
   // 两个维度都选了才允许提交。
   const canSubmit = degree != null && quality != null
 
-  // 点播放：解锁音频并播放；结束后 800ms 再解锁按钮，避免疯狂连点。
+  // 【播放】点播放：解锁音频并播放；结束后 800ms 再解锁按钮，避免疯狂连点。
   async function handlePlay() {
     if (playing) return
     setPlaying(true)
     try {
-      await playQuestion(question)
+      await playQuestion(question) // ← 调用【播放模块】
     } finally {
       setTimeout(() => setPlaying(false), 800)
     }
   }
 
-  // 提交当前选择。
+  // 【作答 + 核对】提交当前选择。
   function submit() {
     if (!canSubmit) return
     const answer = { degree, quality }
-    const score = scoreInterval(question, answer)
+    const score = scoreInterval(question, answer) // ← 调用【核对模块】算本地面板分
 
     if (mode === 'answer') {
       // 首答：本地先展示结果，同时把成绩交回 App 存 first 字段。
@@ -108,7 +118,7 @@ export default function QuestionView({ card, index, total, onSubmit, onNext }) {
       </header>
 
       <main className="panel">
-        {/* 顶部：播放按钮 + 本题是旋律/和声、上行/下行的标签 */}
+        {/* 【播放】顶部：播放按钮 + 本题是旋律/和声、上行/下行的标签 */}
         <div className="play-row">
           <button className="btn primary" onClick={handlePlay} disabled={playing}>
             {playing ? '播放中…' : '▶ 播放音程'}
@@ -117,7 +127,7 @@ export default function QuestionView({ card, index, total, onSubmit, onNext }) {
           <span className="tag">{question.direction === 'asc' ? '上行' : '下行'}</span>
         </div>
 
-        {/* 作答区：首答或重答时显示 */}
+        {/* 【作答区】首答或重答时显示 */}
         {(mode === 'answer' || mode === 'retry') && (
           <>
             {mode === 'retry' && <p className="muted small">重答一次（不计入首答成绩）</p>}
@@ -158,7 +168,7 @@ export default function QuestionView({ card, index, total, onSubmit, onNext }) {
           </>
         )}
 
-        {/* 结果区：首答结果或重答结果时显示 */}
+        {/* 【错因区】首答结果或重答结果时显示 */}
         {(mode === 'result' || mode === 'retry-result') && result && (
           <div className="result">
             {/* 大字分数：100 绿 / 50 黄 / 0 红 */}

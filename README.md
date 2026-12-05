@@ -52,19 +52,24 @@ npm run dev
 ```
 src/
   engine/        纯逻辑，与 React 无关，可单测、可复用
-    intervals.js   音程定义 + 随机出题
-    scoring.js     维度分解评分 + 单轮汇总
-    audio.js       Tone.js 音频播放
-    storage.js     localStorage 存档
+    intervals.js   【出题模块】随机出题 + 标准答案
+    scoring.js     【核对模块】判分 + 单轮汇总
+    audio.js       【播放模块】Tone.js 音频播放
+    storage.js     【存档模块】localStorage 存档
   components/    只负责显示与交互
-    StartScreen.jsx / QuestionView.jsx / SummaryView.jsx
-  App.jsx        串起「开始 → 10 题 → 总结」会话流程
+    QuestionView.jsx  【界面·作答】作答 + 错因反馈
+    StartScreen.jsx   【界面·开始页】
+    SummaryView.jsx   【界面·总结页】
+  App.jsx        【流程控制】串起「开始 → 10 题 → 总结」并持有全局状态
 ```
+
+> 模块职责、调用关系与一次答题的完整数据流，见 [代码模块说明](docs/代码模块说明.md)。
 
 ## 文档 Docs
 
 - 完整策划案：[docs/策划案.md](docs/策划案.md)
 - 视唱练耳内容分类：[docs/视唱练耳内容分类.md](docs/视唱练耳内容分类.md)
+- 代码模块说明（出题/核对/播放/存档）：[docs/代码模块说明.md](docs/代码模块说明.md)
 - 下一步 TODO：[TODO.md](TODO.md)
 
 ## 贡献 Contributing

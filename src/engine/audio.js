@@ -5,18 +5,24 @@
 // 职责：把题目数据变成声音。
 //   · 音程题：把两个 MIDI 音高转频率，用合成器发声（旋律 / 和声）。
 //   · 节奏题：把事件序列变成打击点（带一小节预备拍）。
+//   · 选择型模块：通用音序 / 和弦 / 音阶 / 拍号脉冲。
 // 链路位置：出题 → 播放(本模块) → 作答 → 核对 → 错因 → 同类新题
 // 依赖：Tone.js。浏览器要求音频必须在"用户手势"里启动。
-// 被谁调用：QuestionView.jsx / RhythmQuestionView.jsx 的播放按钮。
-// 主要导出：playQuestion() 播放一道音程题
-//           playRhythm()   播放一道节奏题
-//           midiToFreq()   MIDI 编号 → 频率(Hz)
+// 被谁调用：modules.js 为各模块注入播放实现；作答界面的播放按钮。
+// 主要导出：playQuestion()     播放一道音程题
+//           playRhythm()       播放一道节奏题
+//           playSequential()   依次播放一组 MIDI
+//           playChordTones()   柱式 / 分解和弦
+//           playScale()        上行 / 下行音阶
+//           playMeterPattern() 两小节带重音的拍号脉冲
+//           midiToFreq()       MIDI 编号 → 频率(Hz)
 //
-// 本文件分四段：
+// 本文件分五段：
 //   §1 MIDI → 频率换算
 //   §2 音程用合成器（懒创建）
 //   §3 播放音程题
 //   §4 节奏用打击音 + 预备拍 + 播放节奏题
+//   §5 通用播放（音序 / 和弦 / 音阶 / 拍号）
 // ============================================================================
 import * as Tone from 'tone'
 
@@ -149,6 +155,106 @@ export async function playRhythm(rhythm) {
   for (const ev of rhythm.events) {
     if (!ev.isRest) {
       click.triggerAttackRelease('C2', '32n', rhythmStart + ev.start * slotSec)
+    }
+  }
+}
+
+// ── §5 通用播放（音高/和弦/音阶/拍号） ────────────────────────────────────
+// 这些函数供"选择型模块"直接组合调用；都必须在用户手势里调用。
+
+/**
+ * 【播放·音序】把一组 MIDI 依次弹出。
+ *
+ * @param {number[]} midis
+ * @param {object} [options]
+ * @param {string} [options.note='8n'] 每个音的时值
+ * @param {number} [options.gap=0.4]   相邻音起点间隔（秒）
+ * @param {number} [options.delay=0]   整体延后多少秒开始（用于"先主和弦后目标音"）
+ * @returns {Promise<void>}
+ */
+export async function playSequential(midis, options = {}) {
+  await Tone.start()
+  const { note = '8n', gap = 0.4, delay = 0 } = options
+  const s = ensureSynth()
+  const now = Tone.now() + 0.05 + delay
+  midis.forEach((m, i) => {
+    s.triggerAttackRelease(midiToFreq(m), note, now + i * gap)
+  })
+}
+
+/**
+ * 【播放·和弦】柱式（同时响）或分解（琶音）弹一个和弦。
+ *
+ * @param {number[]} midis
+ * @param {object} [options]
+ * @param {'block'|'arpeggio'} [options.mode='block']
+ * @param {number} [options.gap=0.18]        分解时相邻音间隔（秒）
+ * @param {string} [options.duration='2n']   柱式时长
+ * @param {number} [options.delay=0]         整体延后（秒）
+ * @returns {Promise<void>}
+ */
+export async function playChordTones(midis, options = {}) {
+  await Tone.start()
+  const { mode = 'block', gap = 0.18, duration = '2n', delay = 0 } = options
+  const s = ensureSynth()
+  const now = Tone.now() + 0.05 + delay
+
+  if (mode === 'arpeggio') {
+    midis.forEach((m, i) => {
+      s.triggerAttackRelease(midiToFreq(m), '8n', now + i * gap)
+    })
+  } else {
+    s.triggerAttackRelease(midis.map(midiToFreq), duration, now)
+  }
+}
+
+/**
+ * 【播放·音阶】按顺序弹一组音（可反向）。
+ *
+ * @param {number[]} midis
+ * @param {object} [options]
+ * @param {boolean} [options.descending=false] 是否反向（下行）
+ * @param {number} [options.gap=0.28]
+ * @returns {Promise<void>}
+ */
+export async function playScale(midis, options = {}) {
+  const { descending = false, gap = 0.28 } = options
+  const seq = descending ? [...midis].reverse() : midis
+  await playSequential(seq, { note: '8n', gap })
+}
+
+/**
+ * 【播放·拍号】敲两小节带重音的脉冲，帮助听出拍号分组。
+ *
+ * accents[beat]：2 = 强拍，1 = 次强，0 = 弱拍。
+ * 强/次强用木鱼音色的高低区分，弱拍用更轻的节拍器音。
+ *
+ * @param {{
+ *   beats:number, accents:number[], bpm?:number, bars?:number
+ * }} pattern
+ * @returns {Promise<void>}
+ */
+export async function playMeterPattern(pattern) {
+  await Tone.start()
+  const click = ensureClick()
+  const metro = ensureMetronome()
+  const beats = pattern.beats || 4
+  const accents = pattern.accents || []
+  const bars = pattern.bars || 2
+  const bpm = pattern.bpm || 90
+  const pulseSec = 60 / bpm
+  const start = Tone.now() + 0.12
+
+  for (let i = 0; i < beats * bars; i++) {
+    const beat = i % beats
+    const strength = accents[beat] ?? 0
+    const when = start + i * pulseSec
+    if (strength >= 2) {
+      click.triggerAttackRelease('C2', '32n', when)
+    } else if (strength === 1) {
+      click.triggerAttackRelease('G2', '32n', when)
+    } else {
+      metro.triggerAttackRelease('C5', '32n', when)
     }
   }
 }

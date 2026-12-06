@@ -5,24 +5,27 @@
 // 职责：随机生成一小节节奏，并给出可核对的"标准答案"（事件序列）。
 // 链路位置：出题(本模块) → 播放 → 作答(拼装节奏块) → 核对 → 错因 → 同类新题
 // 依赖：无。纯逻辑，不依赖 React / DOM / 音频。
-// 被谁调用：App.jsx 建题；RhythmQuestionView.jsx 取节奏块/标签/换算。
-// 主要导出：generateRhythm()  出题
-//           RHYTHM_BLOCKS     可用节奏块（作答面板用）
+// 被谁调用：modules.js / App.jsx 建题；RhythmQuestionView.jsx 取节奏块/标签/换算；
+//           engine/modules/rhythmStyle.js 用节奏型库出附点 / 切分题。
+// 主要导出：generateRhythm()              随机拼时值出题
+//           generateRhythmFromPatterns()  从人工节奏型库出题
+//           RHYTHM_BLOCKS / DOTTED_BLOCKS / SYNC_BLOCKS  可用节奏块（作答面板用）
 //           eventsFromBlocks()  作答块 → 事件序列（算起始位置）
 //           blocksFromEvents()  事件序列 → 作答块（刷新还原用）
 //           eventLabel()        事件/块的中文名
+//           totalDuration()     事件总时长（格）
 //
 // 时间模型（16 分音符为最小单位）：
 //   · 1 拍 = 4 个 16 分格；一小节 slotCount = beats × 4。
 //   · 每个事件用 { start, duration, isRest } 表示：
 //       start    = 起始格（0 起）
-//       duration = 占几格（8=二分, 4=四分, 2=八分, 1=十六分）
+//       duration = 占几格（8=二分, 6=附点四分, 4=四分, 3=附点八分, 2=八分, 1=十六分）
 //       isRest   = 是否休止
 //   · 事件按 start 升序、首尾相接，恰好铺满一小节。
 //
 // 本文件分三段：
 //   §1 常量与节奏块
-//   §2 出题 generateRhythm()
+//   §2 出题（随机拼时值 / 按节奏型库）
 //   §3 换算/命名辅助函数
 // ============================================================================
 
@@ -42,6 +45,26 @@ export const RHYTHM_BLOCKS = [
   { id: 'rest-quarter', duration: 4, isRest: true, label: '四分休止' },
   { id: 'rest-eighth', duration: 2, isRest: true, label: '八分休止' },
   { id: 'rest-sixteenth', duration: 1, isRest: true, label: '十六分休止' },
+]
+
+// 附点节奏专练用的作答块：附点四分 = 6 格，附点八分 = 3 格。
+export const DOTTED_BLOCKS = [
+  { id: 'half', duration: 8, isRest: false, label: '二分音符' },
+  { id: 'dotted-quarter', duration: 6, isRest: false, label: '附点四分音符' },
+  { id: 'quarter', duration: 4, isRest: false, label: '四分音符' },
+  { id: 'eighth', duration: 2, isRest: false, label: '八分音符' },
+  { id: 'rest-quarter', duration: 4, isRest: true, label: '四分休止' },
+  { id: 'rest-eighth', duration: 2, isRest: true, label: '八分休止' },
+]
+
+// 切分节奏专练用的作答块：以四分 / 八分 / 十六分为主。
+export const SYNC_BLOCKS = [
+  { id: 'half', duration: 8, isRest: false, label: '二分音符' },
+  { id: 'quarter', duration: 4, isRest: false, label: '四分音符' },
+  { id: 'eighth', duration: 2, isRest: false, label: '八分音符' },
+  { id: 'sixteenth', duration: 1, isRest: false, label: '十六分音符' },
+  { id: 'rest-quarter', duration: 4, isRest: true, label: '四分休止' },
+  { id: 'rest-eighth', duration: 2, isRest: true, label: '八分休止' },
 ]
 
 // 生成时随机挑选的拍号池（4/4 出现得更多）。
@@ -137,7 +160,56 @@ export function generateRhythm(options = {}) {
   }
 }
 
-// ── §3 换算 / 命名辅助 ─────────────────────────────────────────────────────
+// ── §3 节奏型库出题 / 换算 / 命名辅助 ─────────────────────────────────────
+
+/**
+ * 【出题·节奏型库】按"人工校对过的节奏型库"生成一小节节奏。
+ *
+ * 与随机拼时值相比，节奏型库能保证题目真的有目标特征
+ * （附点题一定有附点、切分题一定有跨拍切分），也更好听。
+ *
+ * @param {Array<{beats:number, patterns:number[][]}>} groups
+ *        每组含拍数与若干节奏型；每个节奏型是"时值（格）"数组，必须铺满 beats×4。
+ * @param {object} [options]
+ * @param {Array} [options.blocks] 作答面板可用节奏块（挂到题目上，界面按题取用）
+ * @param {number} [options.bpm=90]
+ * @returns {{
+ *   id:string, beats:number, beatUnit:number, meter:string, bpm:number,
+ *   slotCount:number, events:Array<{start:number,duration:number,isRest:boolean}>,
+ *   blocks:Array
+ * }}
+ */
+export function generateRhythmFromPatterns(groups, options = {}) {
+  const group = pick(groups)
+  const beats = group.beats
+  const bpm = options.bpm || DEFAULT_BPM
+  const slotCount = beats * SLOTS_PER_BEAT
+  const cells = pick(group.patterns)
+
+  // 把时值数组转成带起始位的事件序列，并校验是否恰好铺满。
+  let pos = 0
+  const events = cells.map((duration) => {
+    const ev = { start: pos, duration, isRest: false }
+    pos += duration
+    return ev
+  })
+  if (pos !== slotCount) {
+    // 节奏型库写错时立刻暴露（自检会跑到这里）。
+    throw new Error(`节奏型未铺满小节：${pos}/${slotCount} 格`)
+  }
+
+  seq += 1
+  return {
+    id: `r-${Date.now()}-${seq}`,
+    beats,
+    beatUnit: 4,
+    meter: `${beats}/4`,
+    bpm,
+    slotCount,
+    events,
+    blocks: options.blocks || RHYTHM_BLOCKS,
+  }
+}
 
 /**
  * 【命名】事件或节奏块的中文名，例如 {duration:4,isRest:true} -> "四分休止"。
@@ -145,7 +217,14 @@ export function generateRhythm(options = {}) {
  * @returns {string}
  */
 export function eventLabel(e) {
-  const names = { 8: '二分', 4: '四分', 2: '八分', 1: '十六分' }
+  const names = {
+    8: '二分',
+    6: '附点四分',
+    4: '四分',
+    3: '附点八分',
+    2: '八分',
+    1: '十六分',
+  }
   return `${names[e.duration] || e.duration + '格'}${e.isRest ? '休止' : '音符'}`
 }
 

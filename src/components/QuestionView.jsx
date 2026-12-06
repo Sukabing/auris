@@ -9,7 +9,7 @@
 //   · audio.js   播放    （handlePlay 调用 playQuestion）
 //   · scoring.js 核对    （submit 时调用 scoreInterval 算本地面板分数）
 //   · intervals.js 显示名（left 用 DEGREE_LABEL / QUALITY_LABEL / intervalName）
-// 被谁调用：App.jsx（把当前题卡和 onSubmit/onNext 传进来）。
+// 被谁调用：App.jsx（把当前题卡、当前模块和 onSubmit/onNext 传进来）。
 // 主要导出：默认导出 QuestionView 组件。
 //
 // 注意分工：本组件只保存"展示用"的结果；真正的成绩持久化由 App.submitAnswer 完成
@@ -41,10 +41,11 @@ const QUALITIES = [
  * @param {object} props.card    这道题的题目卡（含 question / 已存的作答成绩）
  * @param {number} props.index   当前题号（0 起）
  * @param {number} props.total   总题数
+ * @param {object} [props.module] 当前模块（用于显示名字；界面逻辑仍是音程专用）
  * @param {(answer:object, isRetry:boolean) => void} props.onSubmit 交回 App 记录成绩
  * @param {() => void} props.onNext 进入下一题 / 查看结果
  */
-export default function QuestionView({ card, index, total, onSubmit, onNext }) {
+export default function QuestionView({ card, index, total, module, onSubmit, onNext }) {
   const { question } = card
 
   // 当前正在选择的答案（还没提交）。
@@ -111,7 +112,7 @@ export default function QuestionView({ card, index, total, onSubmit, onNext }) {
   return (
     <div className="screen">
       <header className="topbar">
-        <span className="brand">听界 · 音程听辨</span>
+        <span className="brand">听界 · {module?.name || '音程听辨'}</span>
         <span className="counter">
           {index + 1} / {total}
         </span>

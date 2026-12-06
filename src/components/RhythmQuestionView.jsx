@@ -26,10 +26,6 @@ import {
 } from '../engine/rhythmScoring.js'
 import { playRhythm } from '../engine/audio.js'
 
-// 把节奏块分成"音符"和"休止"两组显示。
-const NOTE_BLOCKS = RHYTHM_BLOCKS.filter((b) => !b.isRest)
-const REST_BLOCKS = RHYTHM_BLOCKS.filter((b) => b.isRest)
-
 // 逐格标记 -> 显示字符 & 说明。
 const MARK_CHAR = { ok: '✓', missed: '漏', extra: '多', duration: '≠', idle: '·' }
 
@@ -43,11 +39,17 @@ function dimClass(got, max) {
  * @param {object} props.card    题目卡（含 question / 已存成绩）
  * @param {number} props.index   当前题号（0 起）
  * @param {number} props.total   总题数
+ * @param {object} [props.module] 当前模块（名字显示 + 播放实现）
  * @param {(answer:Array, isRetry:boolean) => void} props.onSubmit 交回 App 记录
  * @param {() => void} props.onNext 下一题 / 查看结果
  */
-export default function RhythmQuestionView({ card, index, total, onSubmit, onNext }) {
+export default function RhythmQuestionView({ card, index, total, module, onSubmit, onNext }) {
   const { question } = card
+
+  // 本题可用的节奏块：题目带 blocks 就用题目的（附点/切分专练），否则用基础套。
+  const allBlocks = question.blocks || RHYTHM_BLOCKS
+  const noteBlocks = allBlocks.filter((b) => !b.isRest)
+  const restBlocks = allBlocks.filter((b) => b.isRest)
 
   // 玩家拼出的节奏块（顺序）。刷新续玩时用已存首答还原。
   const [blocks, setBlocks] = useState(() => blocksFromEvents(card.firstAnswer))
@@ -88,7 +90,8 @@ export default function RhythmQuestionView({ card, index, total, onSubmit, onNex
     const beatSec = 60 / (question.bpm || 90)
     const lockMs = (question.beats * 2 + 1) * beatSec * 1000
     try {
-      await playRhythm(question) // ← 调用【播放模块】
+      // 优先用模块注册表注入的播放实现；老调用方式回退到 playRhythm。
+      await (module?.play || playRhythm)(question) // ← 调用【播放模块】
     } finally {
       setTimeout(() => setPlaying(false), lockMs)
     }
@@ -117,7 +120,7 @@ export default function RhythmQuestionView({ card, index, total, onSubmit, onNex
   return (
     <div className="screen">
       <header className="topbar">
-        <span className="brand">听界 · 节奏听写</span>
+        <span className="brand">听界 · {module?.name || '节奏听写'}</span>
         <span className="counter">
           {index + 1} / {total}
         </span>
@@ -155,7 +158,7 @@ export default function RhythmQuestionView({ card, index, total, onSubmit, onNex
             <div className="field">
               <div className="field-label">音符</div>
               <div className="options">
-                {NOTE_BLOCKS.map((b) => (
+                {noteBlocks.map((b) => (
                   <button
                     key={b.id}
                     className="opt block-opt"
@@ -173,7 +176,7 @@ export default function RhythmQuestionView({ card, index, total, onSubmit, onNex
             <div className="field">
               <div className="field-label">休止</div>
               <div className="options">
-                {REST_BLOCKS.map((b) => (
+                {restBlocks.map((b) => (
                   <button
                     key={b.id}
                     className="opt block-opt"

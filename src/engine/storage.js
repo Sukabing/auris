@@ -29,7 +29,7 @@
 // ============================================================================
 
 // ── §1 存档结构说明 ────────────────────────────────────────────────────────
-// （见文件头。key 由各科目在 subjects.js 里定义，带上 .v1 版本号。）
+// （见文件头。key 由各模块在 modules.js 里定义，带上 .v1 版本号。）
 
 // 一个"空存档"的默认值，loadState 出错或首次访问时返回它。
 function emptyState() {
@@ -42,7 +42,7 @@ function emptyState() {
  * 【存档·读】读取某个科目的存档。
  * 任何异常（无记录 / JSON 损坏 / 隐私模式禁用存储）都退回空存档，绝不抛错。
  *
- * @param {string} key 该科目的存档 key（见 subjects.js 的 storageKey）
+ * @param {string} key 该模块的存档 key（见 modules.js 的 storageKey）
  * @returns {{history: Array, current: object|null}}
  */
 export function loadState(key) {

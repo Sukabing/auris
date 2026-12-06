@@ -1,32 +1,35 @@
 // ============================================================================
-// 【流程控制模块】App.jsx —— 会话编排 + 全局状态源
+// 【流程控制模块】App.jsx —— 科目无关的会话编排 + 全局状态源
 // ============================================================================
 // 模块角色：流程控制（Orchestration / State Owner）
-// 职责：串联 出题 → 播放 → 作答 → 核对 → 下一题/总结，
-//       并负责读存档、写存档、切换页面。整个应用只有这一处"业务状态源"。
-// 链路位置：总调度。它不亲自出题/发声/判分，而是调用对应模块并编排顺序。
+// 职责：串联 出题 → 播放 → 作答 → 核对 → 下一题/总结，并负责按科目读写存档、
+//       切换页面、切换科目。整个应用只有这一处"业务状态源"。
+// 链路位置：总调度。它不亲自出题/发声/判分，而是从 subjects.js 拿到当前科目的
+//           模块并编排顺序。所以"加科目"在这里几乎不用改代码。
 // 依赖模块：
-//   · intervals.js  出题      （createSession 时调用 generateInterval）
-//   · scoring.js    核对      （submitAnswer 时调用 scoreInterval）
-//   · storage.js    存档      （启动 loadState / 变化 saveState）
-//   · components/*  界面      （开始页 / 答题页 / 总结页）
+//   · subjects.js  科目注册表（当前科目用哪套出题/评分/界面）
+//   · storage.js   存档（按科目 key 读取/写入）
+//   · components/StartScreen.jsx 开始页（科目切换）
 // 被谁调用：main.jsx 把 <App /> 挂到页面根节点。
 // 主要导出：默认导出根组件 App。
 //
-// 本文件分五段：
+// 本文件分六段：
 //   §1 建一轮练习
-//   §2 根组件状态
-//   §3 记录作答
-//   §4 切题 / 结束
-//   §5 按 view 渲染页面
+//   §2 根组件状态（含按科目初始化）
+//   §3 切换科目
+//   §4 记录作答
+//   §5 开始/继续、切题、结束
+//   §6 按 view 渲染页面
 // ============================================================================
 import { useEffect, useState } from 'react'
-import { generateInterval } from './engine/intervals.js'
-import { scoreInterval } from './engine/scoring.js'
-import { loadState, saveState } from './engine/storage.js'
+import { SUBJECTS, SUBJECT_ORDER, DEFAULT_SUBJECT } from './subjects.js'
+import {
+  loadState,
+  saveState,
+  loadLastSubject,
+  saveLastSubject,
+} from './engine/storage.js'
 import StartScreen from './components/StartScreen.jsx'
-import QuestionView from './components/QuestionView.jsx'
-import SummaryView from './components/SummaryView.jsx'
 
 // 一轮固定 10 题。想调长度就改这里。
 const QUESTIONS_PER_SESSION = 10
@@ -34,68 +37,88 @@ const QUESTIONS_PER_SESSION = 10
 // ── §1 建一轮练习 ──────────────────────────────────────────────────────────
 
 /**
- * （出题调度）造一轮新练习。
+ * （出题调度）给指定科目造一轮新练习。
  * 每题预先出好题（question），答案/成绩字段先留空，等玩家作答时再填。
- * 预先出题的好处：题目顺序与内容在一轮内固定，刷新续玩也不会变。
  *
- * @param {number} count 题目数量
+ * @param {object} subject 科目配置（subjects.js 的一项）
+ * @param {number} count    题目数量
  * @returns {object} Session
  */
-function createSession(count) {
+function createSession(subject, count) {
   return {
     id: `s-${Date.now()}`,
+    subjectId: subject.id, // 记下这轮属于哪一科，方便以后迁移/统计
     startedAt: Date.now(),
     questions: Array.from({ length: count }, () => ({
-      question: generateInterval(), // ← 调用【出题模块】拿到题目 + 标准答案
+      question: subject.createQuestion(), // ← 调用该科目的【出题模块】
       firstAnswer: null, // 首答内容
       firstScore: null, // 首答成绩（总结只用这个）
       retryAnswer: null, // 重答内容（可选）
       retryScore: null, // 重答成绩（不计入平均分）
     })),
-    currentIndex: 0, // 当前在第几题
+    currentIndex: 0,
   }
+}
+
+// 读取上次科目 id，并回退到默认科目。
+function resolveInitialSubject() {
+  const id = loadLastSubject()
+  return id && SUBJECTS[id] ? id : DEFAULT_SUBJECT
 }
 
 // ── §2 根组件状态 ──────────────────────────────────────────────────────────
 
 export default function App() {
-  // 只在首次渲染读一次存档。useState 的初始值表达式只在首渲染求值，
-  // 所以后面的 re-render 不会反复读 localStorage。
-  const saved = loadState()
-  const [history, setHistory] = useState(saved.history) // 已完成的所有轮
-  const [session, setSession] = useState(saved.current) // 当前进行中的轮（null=没有）
-  const [summary, setSummary] = useState(null) // 刚结束那轮的快照，用于总结页
-  const [view, setView] = useState(saved.current ? 'play' : 'start') // 当前页面
+  // 用 lazy initializer 只算一次：确定初始科目并读取它的存档。
+  const [initial] = useState(() => {
+    const id = resolveInitialSubject()
+    return { id, saved: loadState(SUBJECTS[id].storageKey) }
+  })
 
-  // 只要 history 或 session 变了，就自动写回存档。
-  // useEffect 在渲染之后执行，保证写到的是最新状态。
+  const [subjectId, setSubjectId] = useState(initial.id)
+  const [history, setHistory] = useState(initial.saved.history) // 当前科目的历史（已完成轮次）
+  const [session, setSession] = useState(initial.saved.current) // 当前科目进行中的轮（null=没有）
+  const [summary, setSummary] = useState(null) // 刚结束那轮的快照
+  const [view, setView] = useState('start') // 当前页面：start / play / summary
+
+  const subject = SUBJECTS[subjectId]
+
+  // 当前科目的 history / session 一变，就写回该科目自己的存档 key。
   useEffect(() => {
-    saveState({ history, current: session }) // ← 调用【存档模块】
-  }, [history, session])
+    saveState(subject.storageKey, { history, current: session }) // ← 调用【存档模块】
+  }, [subject, history, session])
 
-  // 开始一轮新练习：清掉旧总结，造新 session，进入答题页。
-  function startSession() {
-    setSession(createSession(QUESTIONS_PER_SESSION))
+  // ── §3 切换科目 ──────────────────────────────────────────────────────────
+
+  // 切到另一科：读取那科自己的存档，替换当前历史/进行中的轮，回到开始页。
+  // 注意：这里把 subjectId 与 history/session 一起 set，React 会合批，
+  // 保存 effect 在之后用"新科目 + 新数据"执行，不会把旧数据写进新 key。
+  function selectSubject(id) {
+    if (id === subjectId || !SUBJECTS[id]) return
+    const saved = loadState(SUBJECTS[id].storageKey)
+    saveLastSubject(id)
+    setSubjectId(id)
+    setHistory(saved.history)
+    setSession(saved.current)
     setSummary(null)
-    setView('play')
+    setView('start')
   }
 
-  // ── §3 记录作答 ──────────────────────────────────────────────────────────
+  // ── §4 记录作答 ──────────────────────────────────────────────────────────
 
   /**
    * （核对调度）记录一次作答。
-   * @param {{degree:number, quality:string}} answer 玩家答案
+   * @param {object|Array} answer 玩家答案（音程是 {degree,quality}；节奏是事件数组）
    * @param {boolean} isRetry true=重答（写 retry 字段），false=首答（写 first 字段）
    *
-   * 用函数式 setSession(prev => ...) 而不是直接读 session：
-   * 保证拿到的是 React 内部最新状态，避免快速连点时用到旧值。
+   * 用函数式 setSession(prev => ...) 保证拿到最新状态，避免快速连点用旧值。
    */
   function submitAnswer(answer, isRetry) {
     setSession((prev) => {
       if (!prev) return prev
       const currentQuestion = prev.questions[prev.currentIndex].question
-      // ← 调用【核对模块】把作答与标准答案比对，得到分数
-      const score = scoreInterval(currentQuestion, answer)
+      // ← 调用当前科目的【核对模块】
+      const score = subject.score(currentQuestion, answer)
 
       const questions = prev.questions.map((q, i) => {
         if (i !== prev.currentIndex) return q // 其它题原样不动
@@ -108,7 +131,19 @@ export default function App() {
     })
   }
 
-  // ── §4 切题 / 结束 ───────────────────────────────────────────────────────
+  // ── §5 开始 / 继续 / 切题 / 结束 ─────────────────────────────────────────
+
+  // 开始一轮新练习（会丢弃当前科目的"进行中"进度）。
+  function startSession() {
+    setSession(createSession(subject, QUESTIONS_PER_SESSION))
+    setSummary(null)
+    setView('play')
+  }
+
+  // 继续当前科目"进行中"的那一轮。
+  function resumeSession() {
+    if (session) setView('play')
+  }
 
   // 点"下一题"：不是最后一题就前进；是最后一题就归档并进总结页。
   function goNext() {
@@ -116,7 +151,6 @@ export default function App() {
     const isLast = session.currentIndex >= session.questions.length - 1
 
     if (isLast) {
-      // 这一轮结束：把它存进历史，同时用快照喂给总结页，然后清空进行中的 session。
       setHistory((h) => [...h, session])
       setSummary(session)
       setSession(null)
@@ -126,12 +160,13 @@ export default function App() {
     }
   }
 
-  // ── §5 按 view 渲染页面 ──────────────────────────────────────────────────
+  // ── §6 按 view 渲染页面 ──────────────────────────────────────────────────
 
-  // 总结页：显示刚结束那轮的成绩。（界面模块 SummaryView，内部调用【核对】汇总）
+  // 总结页：用当前科目的总结组件。
   if (view === 'summary' && summary) {
+    const Summary = subject.SummaryView
     return (
-      <SummaryView
+      <Summary
         session={summary}
         onRestart={startSession}
         onHome={() => {
@@ -142,12 +177,12 @@ export default function App() {
     )
   }
 
-  // 答题页：把当前这道题和回调交给 QuestionView（作答界面模块）。
-  // key 用题目 id：换题时强制组件重新挂载，内部作答状态自动清空，避免串题。
+  // 答题页：用当前科目的作答组件。key 用题目 id，换题自动重挂载、清空作答状态。
   if (view === 'play' && session) {
+    const Question = subject.QuestionView
     const card = session.questions[session.currentIndex]
     return (
-      <QuestionView
+      <Question
         key={card.question.id}
         card={card}
         index={session.currentIndex}
@@ -158,6 +193,16 @@ export default function App() {
     )
   }
 
-  // 其余情况（含首次进入）：开始页（界面模块 StartScreen）。
-  return <StartScreen onStart={startSession} history={history} />
+  // 开始页：科目切换 + 开始/继续。
+  return (
+    <StartScreen
+      subjects={SUBJECT_ORDER.map((id) => SUBJECTS[id])}
+      activeId={subjectId}
+      onSelect={selectSubject}
+      onStart={startSession}
+      onResume={resumeSession}
+      history={history}
+      session={session}
+    />
+  )
 }

@@ -278,3 +278,172 @@ body {
   color: var(--muted);
   margin-top: 4px;
 }
+
+/* ── 分项：有分但未满分的中性态 ── */
+.dim.partial {
+  border-color: rgba(255, 209, 102, 0.4);
+}
+
+/* ── 科目切换（开始页） ── */
+.subject-tabs {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 4px 0 16px;
+}
+
+.subject-tab {
+  background: var(--panel-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.subject-tab:hover {
+  border-color: var(--accent-2);
+}
+
+.subject-tab.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: rgba(53, 224, 200, 0.12);
+  font-weight: 700;
+}
+
+/* ── 节奏作答 ── */
+.rhythm-progress {
+  margin: 4px 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.progress-track {
+  height: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 0.15s ease;
+}
+
+.block-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.block-beats {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* 已拼出的节奏序列 */
+.seq {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-height: 42px;
+  padding: 10px;
+  background: var(--panel-2);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.seq-chip {
+  background: rgba(124, 108, 255, 0.16);
+  border: 1px solid rgba(124, 108, 255, 0.5);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.seq-chip.rest {
+  background: rgba(139, 152, 184, 0.12);
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+/* 逐拍错位网格 */
+.slot-grid {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.beat-group {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.slot {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  background: var(--panel-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.slot.ok {
+  background: rgba(53, 224, 200, 0.22);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.slot.missed {
+  background: rgba(255, 107, 138, 0.22);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.slot.extra {
+  background: rgba(255, 209, 102, 0.2);
+  border-color: var(--mid);
+  color: var(--mid);
+}
+
+.slot.duration {
+  background: rgba(124, 108, 255, 0.22);
+  border-color: var(--accent-2);
+  color: var(--text);
+}
+
+.legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend .slot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  font-size: 0;
+}

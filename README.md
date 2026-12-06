@@ -6,7 +6,7 @@
 
 ## 状态 Status
 
-🚧 早期开发（Early development）—— 已有一份完整策划案，正在搭建最小可玩切片。
+🚧 早期开发（Early development）—— 已可玩两个练习切片：**音程听辨**、**节奏听写**（各 10 题一轮、含评分与错因、本地存档）。地图/藏品/赛季尚未开始。
 
 ## 目标用户 Audience
 
@@ -51,16 +51,21 @@ npm run dev
 
 ```
 src/
-  engine/        纯逻辑，与 React 无关，可单测、可复用
-    intervals.js   【出题模块】随机出题 + 标准答案
-    scoring.js     【核对模块】判分 + 单轮汇总
-    audio.js       【播放模块】Tone.js 音频播放
-    storage.js     【存档模块】localStorage 存档
-  components/    只负责显示与交互
-    QuestionView.jsx  【界面·作答】作答 + 错因反馈
-    StartScreen.jsx   【界面·开始页】
-    SummaryView.jsx   【界面·总结页】
-  App.jsx        【流程控制】串起「开始 → 10 题 → 总结」并持有全局状态
+  subjects.js      【科目注册表】音程 / 节奏 分别用哪些模块
+  engine/          纯逻辑，与 React 无关，可单测、可复用
+    intervals.js      【出题·音程】随机出题 + 标准答案
+    scoring.js        【核对·音程】度数/性质判分 + 汇总
+    rhythm.js         【出题·节奏】一小节节奏 + 事件序列 + 节奏块
+    rhythmScoring.js  【核对·节奏】起音/时值/休止判分 + 逐格错位
+    audio.js          【播放模块】音程发声 + 节奏发声（含预备拍）
+    storage.js        【存档模块】按科目 key 存/取 localStorage
+  components/      只负责显示与交互
+    QuestionView.jsx        【界面·音程作答】作答 + 错因
+    RhythmQuestionView.jsx  【界面·节奏作答】节奏块拼装 + 错位 + 对比
+    StartScreen.jsx         【界面·开始页】科目切换 + 开始/继续
+    SummaryView.jsx         【界面·音程总结】
+    RhythmSummaryView.jsx   【界面·节奏总结】
+  App.jsx          【流程控制】科目无关地串起「开始 → 10 题 → 总结」
 ```
 
 > 模块职责、调用关系与一次答题的完整数据流，见 [代码模块说明](docs/代码模块说明.md)。
